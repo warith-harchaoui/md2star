@@ -12,6 +12,8 @@
 **Convert Markdown into professional DOCX, PPTX and PDF documents
 using Pandoc, branded templates, and practical automation.**
 
+Drop a [⭐️](https://github.com/warith-harchaoui/md2star) on GitHub if my help deserves it.
+
 ![logo](https://raw.githubusercontent.com/warith-harchaoui/md2star/main/assets/logo.png)
 
 `md2star` is a cross-platform command-line tool that wraps **Pandoc**

@@ -22,6 +22,8 @@ formules LaTeX, diagrammes Mermaid, intégration d'images, largeur des
 tableaux, isolation des diapositives PPTX. Vous restez dans le
 Markdown, sans jamais rouvrir Word pour rattraper la mise en page.
 
+Laissez une [⭐️](https://github.com/warith-harchaoui/md2star) sur GitHub si mon aide le mérite.
+
 md2star a fait ses preuves : disponible sur PyPI, intégration continue au
 vert à chaque envoi, versions taguées selon le versionnage sémantique
 (actuellement v3.13.5, l'un des plus longs historiques de versions de la suite

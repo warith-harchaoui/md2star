@@ -78,6 +78,7 @@ _PASSTHROUGH_EPILOG = (
     "--help` for the full list. The few short flags md2star defines itself "
     "(-o, -v, -q, -V) are md2star's; spell pandoc's long form to forward it "
     "(--variable, not -V)."
+    "\n\n⭐️ on GitHub: https://github.com/warith-harchaoui/md2star"
 )
 
 # Per-format one-liners, reused in each converter's help so the three stay
@@ -529,7 +530,11 @@ _CONVERTERS: dict[str, click.Command] = {
 # ─────────────────────────────────────────────────────────────────────
 
 
-@click.group(cls=_OrderedGroup, context_settings=_CONTEXT)
+@click.group(
+    cls=_OrderedGroup,
+    context_settings=_CONTEXT,
+    epilog="⭐️ on GitHub: https://github.com/warith-harchaoui/md2star",
+)
 @click.version_option(__version__, "-V", "--version", message="md2star %(version)s")
 def cli() -> None:
     """Markdown → DOCX / PPTX / PDF, and back again.
