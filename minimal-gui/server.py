@@ -83,6 +83,8 @@ from typing import Any
 import click
 import os_helper as osh
 
+logger = logging.getLogger(__name__)
+
 # ── Module-level state ────────────────────────────────────────────────
 
 
@@ -247,7 +249,7 @@ class OverleafHandler(http.server.BaseHTTPRequestHandler):
 
     # Silence default-stdlib access log; we re-emit a slimmer line.
     def log_message(self, fmt: str, *args: Any) -> None:  # noqa: D401
-        osh.info("%s — %s", self.address_string(), fmt % args)
+        logger.info("%s — %s", self.address_string(), fmt % args)
 
     # ── GET ────────────────────────────────────────────────────────
     def do_GET(self) -> None:  # noqa: N802 (HTTP method case)
@@ -433,7 +435,7 @@ def cli(bind: str, port: int, quiet: bool) -> int:
     # Sanity-check soffice before binding the port — saves a confused
     # user a debugging round-trip.
     if _find_soffice() is None:
-        osh.warning(
+        logger.warning(
             "LibreOffice (soffice) not found. The /render route will return 503 "
             "until you install it: `brew install --cask libreoffice` (macOS) or "
             "`sudo apt install libreoffice` (Debian/Ubuntu)."
@@ -445,7 +447,7 @@ def cli(bind: str, port: int, quiet: bool) -> int:
     # not blocked) naming the exact risk, mirroring md2star/gui_server.py.
     if bind != "127.0.0.1":
         bar = "═" * 64
-        osh.warning(
+        logger.warning(
             "\n"
             + bar
             + "\n  This preview server is bound to a NON-LOOPBACK address."
@@ -464,7 +466,7 @@ def cli(bind: str, port: int, quiet: bool) -> int:
         OverleafHandler,
     )
     url: str = f"http://{bind}:{port}/"
-    osh.info(
+    logger.info(
         "md2star minimal GUI — serving on %s (static: %s, work: %s). Ctrl-C to stop.",
         url,
         STATIC_DIR,
@@ -473,7 +475,7 @@ def cli(bind: str, port: int, quiet: bool) -> int:
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        osh.info("Shutting down.")
+        logger.info("Shutting down.")
         return 0
     finally:
         server.server_close()

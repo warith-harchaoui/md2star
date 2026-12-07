@@ -1746,7 +1746,7 @@ def select_layouts(
                 if best is not None:
                     report = next(rep for lay, rep in s.fit_ranked if lay.name == name)
                     reason = report.reasons[0] if report.reasons else "cannot hold the content"
-                    osh.info(
+                    logger.info(
                         "pptx: slide %d — %s cannot hold it (%s); using %s",
                         s.index,
                         name,
