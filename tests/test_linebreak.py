@@ -123,3 +123,32 @@ def test_titles_and_bullets_are_written_with_their_breaks(tmp_path: Path) -> Non
             assert not set(_ends(lines)) & lb.GLUE_AFTER, lines
             assert ":" not in _starts(lines)
     assert "\v" not in slide.notes_slide.notes_text_frame.text
+
+
+@pytest.mark.parametrize("width", [260, 320, 380, 440, 520])
+def test_meaningful_units_stay_on_one_line(width) -> None:
+    # Breaks found in the Enterprise AI course on 15 December 2026:
+    # « n'est ⏎ pas », « c'est ⏎ que », « More ⏎ than », « 17 ⏎ November »,
+    # « all ⏎ the information », « Hugging ⏎ Face ».
+    cases = [
+        ("Votre gisement n'est pas à vendre aux enchères", "n'est", "pas"),
+        ("Science sans conscience n'est que ruine de l'âme", "n'est", "que"),
+        ("La simple vérité, c'est que l'attaque était entièrement prévisible", "c'est", "que"),
+        ("More than a language model with a few tools around it", "more", "than"),
+        ("Galactica stayed online from 15 to 17 November 2022", "17", "November"),
+        ("Air Canada is responsible for all the information on its website", "all", "the"),
+        ("Le 16 novembre, la Californie poursuit OpenAI devant la cour", "16", "novembre"),
+        ("The exam that attacked the servers of Hugging Face last July", "Hugging", "Face"),
+        ("Une alerte qui dépend d'une seule personne réveillée la nuit", "d'une", "seule"),
+    ]
+    for text, left, right in cases:
+        lines = lb.wrap(text, 30, width)
+        assert " ".join(lines) == text
+        for a, b in zip(lines, lines[1:]):
+            assert not (a.split()[-1].lower() == left.lower() and b.split()[0].lower() == right.lower()), (text, lines)
+
+
+def test_an_abbreviation_keeps_its_number() -> None:
+    for width in (200, 260, 320):
+        lines = lb.wrap("plainte du procureur général de Californie, § 49 et p. 8", 30, width)
+        assert not any(ln.split()[-1] in ("§", "p.") for ln in lines[:-1]), lines

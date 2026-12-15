@@ -15,6 +15,9 @@ keeps. The break points are chosen by dynamic programming over a cost model:
   pronoun, auxiliary — French and English) whenever any other break fits;
 * a line never starts with ``: ; ? ! » %`` nor with a ``·`` separator, and a number is never separated
   from the number or the unit after it (500 000, 2 min, 30 %);
+* a negation, a day and its month, a pair of capitalised names or a
+  quantifier and its noun stay on one line; an elided word (« n'est »,
+  « qu'il », « d'une ») counts as the function word it hides;
 * no single orphan word on the last line;
 * breaking after punctuation, or before a word that opens a clause (qui, que,
   pour, quand, mais, which, when, because), is preferred;
@@ -53,10 +56,29 @@ GLUE_AFTER = frozenset(
     """le la les l' l’ un une des de du d' d’ au aux à a en et ou ni que qu' qu’ qui ne n' n’
 ce c' c’ cet cette ces son sa ses mon ma mes ton ta tes notre nos votre vos leur leurs se s' s’
 sur sous dans par pour avec sans chez vers entre est sont être plus très pas y il elle on ils
-elles nous vous je j' j’
+elles nous vous je j' j’ comment quand où dont lorsque lorsqu' puisque puisqu' chaque tout toute
+tous toutes trop aussi moins très si même autre autres quelques plusieurs aucun aucune
+deux trois quatre cinq six sept huit neuf dix
 the a an of to in on at by for and or nor with from as is are was be not no our your their
-its his her my this that these those into than per via""".split()
+its his her my this that these those into than per via about before after without against
+inside within under over through between across among toward towards during until upon
+what who whom whose whether how why which where more less most least many much few each
+every all very such other another several some any
+two three four five six seven eight nine ten""".split()
 )
+
+#: Words a line must not start with once a negation opened before them.
+NEGATION_TAIL = frozenset("pas plus jamais rien guère point personne que".split())
+
+#: Months: a day number stays with its month.
+MONTHS = frozenset(
+    """janvier février mars avril mai juin juillet août septembre octobre novembre décembre
+january february march april may june july august september october november december
+jan feb mar apr jun jul aug sep sept oct nov dec janv févr avr juil déc""".split()
+)
+
+#: Abbreviations that stay with the number or name after them.
+GLUE_ABBR = frozenset("§ p. pp. art. n° no. nº vol. ch. fig. m. mme dr st".split())
 
 #: Words that open a clause: breaking just before one reads naturally.
 BREAK_BEFORE = frozenset(
@@ -216,18 +238,32 @@ def cost_break(left: str, right: str, *, first: bool = False) -> float:
     """
     lw = left.lower().strip('«“("')
     rw = right.lower().strip('»”)".,;:!?')
+    # An elided word counts as the word it carries: « n'est » is « est »,
+    # « d'une » is « une », « qu'il » is « il ».
+    core = re.sub(r"^[a-zàâçéèêëîïôûù]{1,3}['’]", "", lw) if not lw.endswith(("'", "’")) else lw
+    negated = bool(re.match(r"^(n|ne)(['’]|$)", lw)) or lw in ("ne", "not", "n't")
     if right[:1] in NO_LINE_START or right in ("%", "€", "$") or right in SEPARATORS:
         return 1e6  # « : », « % » or a « · » separator alone at the start of a line
     if left in SEPARATORS:
         return 1e6 if first else -40.0  # a bullet stays with its word; a separator ends a line
     if left[-1:] == "«" or left.endswith("“"):
         return 1e6  # an opening quote stays with its word
-    if _is_number(left) and (right[:1].isdigit() or rw in UNITS):
-        return 1e6  # 500 000, 2 min: a number and its unit stay together
-    if lw in GLUE_AFTER or lw.endswith("'") or lw.endswith("’"):
-        return 400.0  # ending a line on « de », « l' », « the »
+    if _is_number(left) and (right[:1].isdigit() or rw in UNITS or rw in MONTHS):
+        return 1e6  # 500 000, 2 min, 16 novembre: a number and its unit stay together
+    if lw in GLUE_ABBR:
+        return 1e6  # « § 49 », « p. 8 »: an abbreviation stays with what it introduces
+    if lw in MONTHS and _is_number(right):
+        return 200.0  # « novembre 2026 » reads as one date
+    if (negated or lw.endswith("n't")) and rw in NEGATION_TAIL:
+        return 600.0  # « n'est ⏎ pas »: a negation is cut in half
+    if lw in GLUE_AFTER or core in GLUE_AFTER or lw.endswith("'") or lw.endswith("’"):
+        return 400.0  # ending a line on « de », « l' », « the », « n'est », « d'une »
+    if rw in NEGATION_TAIL and rw == "pas":
+        return 300.0  # « pas » opens no line: its « ne » is on the line before
     if left[-1:] in ",;:.!?)»" or left.endswith("…"):
         return -40.0  # after punctuation: natural
+    if left[:1].isupper() and right[:1].isupper() and left[-1:].isalnum():
+        return 150.0  # « Hugging ⏎ Face », « Rob ⏎ Bonta »: a name stays whole
     if rw in BREAK_BEFORE:
         return -25.0  # before « qui », « pour »: the start of a group
     return 0.0
