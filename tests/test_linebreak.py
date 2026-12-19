@@ -145,7 +145,9 @@ def test_meaningful_units_stay_on_one_line(width) -> None:
         lines = lb.wrap(text, 30, width)
         assert " ".join(lines) == text
         for a, b in zip(lines, lines[1:]):
-            assert not (a.split()[-1].lower() == left.lower() and b.split()[0].lower() == right.lower()), (text, lines)
+            assert not (
+                a.split()[-1].lower() == left.lower() and b.split()[0].lower() == right.lower()
+            ), (text, lines)
 
 
 def test_an_abbreviation_keeps_its_number() -> None:
