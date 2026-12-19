@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.14.1] - 2026-12-19
+
+### Changed
+
+- **Line breaking keeps more groups on one line.** A negation, a day with its month, a proper name, a quantifier with its noun now stay together. An elided word (« n'est », « d'une ») counts as the word it hides. « § 49 » or « p. 8 » no longer split. The cases come from a French course of 3,613 breaks; tests cover French and English.
+
 ## [3.14.0] - 2026-12-07
 
 ### Added
