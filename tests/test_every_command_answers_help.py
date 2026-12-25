@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # The module an entry point cannot even import without, keyed on the last
 # component of its module path: the HTTP surface needs the [api] extra, the MCP
 # surface the [mcp] extra on top.
-_NEEDS = {"api": ("fastapi", "uvicorn"), "mcp": ("fastapi", "uvicorn", "fastapi_mcp")}
+_NEEDS = {"api": ("fastapi", "uvicorn"), "mcp": ("fastapi", "uvicorn", "fastmcp")}
 
 
 def _scripts() -> list[tuple[str, str, str]]:

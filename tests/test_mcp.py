@@ -20,7 +20,7 @@ from __future__ import annotations
 import pytest
 
 # fastapi_mcp lives in the [mcp] optional extra — skip cleanly if absent.
-pytest.importorskip("fastapi_mcp")
+pytest.importorskip("fastmcp")
 
 
 def test_mcp_module_imports_and_exposes_app() -> None:

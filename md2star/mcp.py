@@ -4,10 +4,10 @@ md2star: Model Context Protocol (MCP) surface.
 Adapter that exposes the FastAPI app defined in :mod:`md2star.api` as MCP tools,
 so an MCP-aware client (Claude Desktop, custom agents, IDE integrations, …) can
 call ``health`` / ``doctor`` / ``convert`` as first-class tools. Uses
-:mod:`fastapi_mcp` (https://github.com/tadata-org/fastapi_mcp), one line wraps
+:mod:`fastmcp` (https://github.com/tadata-org/fastmcp), one line wraps
 the whole existing HTTP surface, so the route definitions are never duplicated.
 
-Install the extra to pull in ``fastapi-mcp``::
+Install the extra to pull in ``fastmcp``::
 
     pip install 'md2star[api,mcp]'
 
@@ -30,8 +30,10 @@ Warith Harchaoui, Ph.D., https://linkedin.com/in/warith-harchaoui/
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+
 try:
-    from fastapi_mcp import FastApiMCP
+    from fastmcp import FastMCP
 except ImportError as exc:  # pragma: no cover
     raise ImportError(
         "The MCP surface requires the [mcp] extra. Install with: pip install 'md2star[api,mcp]'"
@@ -40,25 +42,31 @@ except ImportError as exc:  # pragma: no cover
 # Reuse the exact same FastAPI app — MCP is a thin wrapper on top.
 from .api import app
 
-# ``FastApiMCP`` mounts an MCP endpoint on the existing FastAPI app; we store the
+# ``FastMCP`` mounts an MCP endpoint on the existing FastAPI app; we store the
 # wrapped instance at module scope so downstream code (tests, ASGI runners) can
 # access both the FastAPI app and the MCP handler.
-mcp = FastApiMCP(
-    app,
+mcp = FastMCP.from_fastapi(
+    app=app,
     name="md2star",
-    description=(
+    instructions=(
         "md2star MCP tools: check the environment (doctor) and convert Markdown "
         "to DOCX / PPTX / PDF via Pandoc."
     ),
 )
-# Attach the MCP endpoint to the FastAPI app. Newer fastapi-mcp releases split
-# ``mount()`` into transport-specific ``mount_http()`` (recommended) and
-# ``mount_sse()``. Fall back to the legacy ``mount()`` on older versions so a
-# range of ``fastapi-mcp`` versions keeps working.
-if hasattr(mcp, "mount_http"):
-    mcp.mount_http()
-else:  # pragma: no cover — legacy fastapi-mcp
-    mcp.mount()
+_mcp_app = mcp.http_app(path="/mcp", json_response=True)
+_orig_lifespan = app.router.lifespan_context
+
+
+@asynccontextmanager
+async def _mcp_lifespan(target_app):
+    async with _orig_lifespan(target_app):
+        async with _mcp_app.lifespan(target_app):
+            yield
+
+
+app.router.lifespan_context = _mcp_lifespan
+for _route in _mcp_app.routes:
+    app.router.routes.append(_route)
 
 
 def main(argv: list[str] | None = None) -> None:

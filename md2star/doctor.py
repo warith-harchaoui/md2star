@@ -429,7 +429,7 @@ _EXTRAS: tuple[tuple[str, str, str], ...] = (
     ("pptx", "pptx", "md2pptx --smart-layout, md2star audit"),
     ("ocr", "kreuzberg", "md2star twin, POST /extract"),
     ("api", "fastapi", "md2star-api"),
-    ("mcp", "fastapi_mcp", "md2star-mcp"),
+    ("mcp", "fastmcp", "md2star-mcp"),
 )
 
 
