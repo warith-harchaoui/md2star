@@ -42,6 +42,7 @@ import sys
 from collections.abc import Sequence
 
 import click
+import os_helper as osh
 
 from . import __version__
 from .cache import cache_dir, clear_cache
@@ -223,19 +224,6 @@ def _run_conversion(fmt: str, opts: ConvertOptions, pandoc_args: Sequence[str]) 
         return 1
 
 
-def _console_never_refuses_a_character() -> None:
-    """Print ``?`` for a character the console cannot encode, instead of crashing.
-
-    Redirected on Windows (``--help > help.txt``, a CI log), stdout takes the
-    legacy code page, cp1252, which has neither ⭐️ nor →: the last line of the
-    help killed the command. ``errors="replace"`` leaves every other character
-    as it is.
-    """
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(errors="replace")
-
-
 def _dispatch(command: click.Command, argv: Sequence[str] | None, prog_name: str) -> int:
     """Run *command* and return an exit code instead of exiting the process.
 
@@ -259,7 +247,7 @@ def _dispatch(command: click.Command, argv: Sequence[str] | None, prog_name: str
         0 on success, the command's own code otherwise, or click's exit code
         (2) for a usage error.
     """
-    _console_never_refuses_a_character()
+    osh.console_never_refuses_a_character()
     try:
         result = command.main(
             args=list(sys.argv[1:] if argv is None else argv),
