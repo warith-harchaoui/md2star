@@ -63,6 +63,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 import zipfile
 from pathlib import Path
 
@@ -75,10 +76,15 @@ try:
     from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, UploadFile
     from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 except ImportError as exc:  # pragma: no cover
-    raise ImportError(
+    _msg = (
         "The FastAPI HTTP surface requires the [api] extra. "
         "Install with: pip install 'md2star[api]'"
-    ) from exc
+    )
+    # Run as the console script, a traceback would bury this one useful line;
+    # a library import keeps the ImportError its callers catch.
+    if os.path.basename(sys.argv[0]).startswith("md2star-api"):
+        raise SystemExit(_msg) from None
+    raise ImportError(_msg) from exc
 
 from . import __version__
 from .doctor import run_checks
