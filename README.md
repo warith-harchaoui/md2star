@@ -239,7 +239,7 @@ curl -F 'file=@report.md' 'http://localhost:8000/convert?fmt=docx' -o report.doc
 md2star-mcp                    # the same routes as MCP tools (doctor, convert, extract, audit…)
 ```
 
-`md2star-api` and `md2star-mcp` listen on `0.0.0.0:8000` so the same image runs
+`md2star-api` and `md2star-mcp` listen on `0.0.0.0:8008` so the same image runs
 in a container; set `MD2STAR_HOST=127.0.0.1` to keep them on this machine, and
 `MD2STAR_PORT` to move the port.
 

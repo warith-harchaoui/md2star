@@ -36,7 +36,7 @@ It is local-first: the document content never leaves your machine. It does
 The shorthands are the same click commands as `md2star docx|pptx|pdf`, with the
 same flags. Every conversion is also reachable through the FastAPI HTTP surface
 (`md2star-api`, with a minimal browser bench at `GET /gui`) and the MCP server
-(`md2star-mcp`, the `[api,mcp]` extras); both bind `0.0.0.0:8000` unless
+(`md2star-mcp`, the `[api,mcp]` extras); both bind `0.0.0.0:8008` unless
 `--host` / `--port` or `MD2STAR_HOST` / `MD2STAR_PORT` say otherwise. The
 skill's `references/surfaces.md` has the details.
 

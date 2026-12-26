@@ -247,7 +247,7 @@ curl -F 'file=@rapport.md' 'http://localhost:8000/convert?fmt=docx' -o rapport.d
 md2star-mcp                    # les mêmes routes en outils MCP (doctor, convert, extract, audit…)
 ```
 
-`md2star-api` et `md2star-mcp` écoutent sur `0.0.0.0:8000` pour que la même
+`md2star-api` et `md2star-mcp` écoutent sur `0.0.0.0:8008` pour que la même
 image tourne dans un conteneur ; `MD2STAR_HOST=127.0.0.1` les garde sur cette
 machine, `MD2STAR_PORT` déplace le port.
 

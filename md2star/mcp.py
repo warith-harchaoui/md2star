@@ -96,7 +96,7 @@ def main(argv: list[str] | None = None) -> None:
 
     @click.command(context_settings={"help_option_names": ["-h", "--help"]})
     @click.option("--host", envvar="MD2STAR_HOST", default="0.0.0.0", show_default=True)
-    @click.option("--port", envvar="MD2STAR_PORT", default=8000, type=int, show_default=True)
+    @click.option("--port", envvar="MD2STAR_PORT", default=8008, type=int, show_default=True)
     def serve(host: str, port: int) -> None:
         """Serve the md2star HTTP API and its MCP endpoint (/mcp)."""
         import uvicorn
