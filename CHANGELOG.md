@@ -6,6 +6,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`md2star example`.** It prints the example Markdown shipped in the wheel, or writes it to a file with `-o FILE`. The quick start converted a file nobody had. Under pipx, no `python` sees the package to find the example.
+
+### Changed
+
+- **`md2star-api` and `md2star-mcp` listen on port 8008 by default, instead of 8000.** Nine bricks of the suite shared port 8000, so no two of them ran side by side. The suite's Code Mode gateway, one MCP endpoint in front of every running brick, found none of them to reach. `--port` and `MD2STAR_PORT` choose another port as before.
+- **Photo credits without python-pptx log at INFO.** Each `md2pptx` on a base install warned that photo credits failed, though the deck is complete without them. It now logs "photo credits skipped (needs the [pptx] extra)" at INFO.
+- **The quick start names the extras of `twin` and `audit`.** `twin` needs `[ocr]` and `audit` needs `[pptx]`.
+- **The Windows console fix comes from os-helper.** The cp1252 fix of the previous release now calls os-helper's `console_never_refuses_a_character()` in place of a local copy of that function. os-helper 4.3.0 is the new minimum.
+- **The floor of best-engine-ai-helper rises to 1.14.2.** Release 1.14.1 pins `mcp<2`, which fastmcp 4 contradicts. With both requested, pip fell back in silence on an older best-engine-ai-helper.
+- **The MCP (Model Context Protocol) surface runs on FastMCP.** Installing the `[mcp]` extra now pulls `fastmcp` in place of `fastapi-mcp` and its `mcp<2` cap, which clashed with every package needing version 2 of the `mcp` library. Python 3.11 and later get fastmcp 4, built on `mcp` 2.x, while Python 3.10 gets fastmcp 3, which stays on `mcp` 1.x. Every HTTP route is published as a tool at the same `/mcp` path, as before. `md2star doctor` looks for `fastmcp` under the `mcp` extra.
+
+### Fixed
+
+- **`md2star-api` and `md2star-mcp` without their extra print one line.** A missing extra ended in a traceback that buried the install command. Each command, `--help` included, now prints that command (`pip install 'md2star[api]'` for the first, `pip install 'md2star[api,mcp]'` for the second) on one line and exits 1. A library import of the module raises `ImportError` as before.
+
 ## [3.14.1] - 2026-12-19
 
 ### Changed

@@ -37,7 +37,7 @@ Install the extra to get the runtime dependencies::
 
 Then run the app with any ASGI server::
 
-    uvicorn md2star.api:app --host 0.0.0.0 --port 8000
+    uvicorn md2star.api:app --host 0.0.0.0 --port 8008
     # or: md2star-api      (see [project.scripts])
 
 Note that conversion still requires Pandoc on the host (and LibreOffice for PDF);
@@ -47,12 +47,12 @@ when a required system tool is missing.
 Usage Example
 -------------
 >>> # Start the server:
->>> #   uvicorn md2star.api:app --reload
+>>> #   uvicorn md2star.api:app --reload --port 8008
 >>> # Convert Markdown to DOCX:
->>> #   curl -F 'file=@notes.md' 'http://localhost:8000/convert?fmt=docx' -o notes.docx
+>>> #   curl -F 'file=@notes.md' 'http://localhost:8008/convert?fmt=docx' -o notes.docx
 >>> # Environment diagnostic:
->>> #   curl -s http://localhost:8000/doctor
->>> # Full OpenAPI docs at http://localhost:8000/docs
+>>> #   curl -s http://localhost:8008/doctor
+>>> # Full OpenAPI docs at http://localhost:8008/docs
 
 Author
 ------

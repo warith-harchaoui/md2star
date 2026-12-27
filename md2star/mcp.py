@@ -4,7 +4,7 @@ md2star: Model Context Protocol (MCP) surface.
 Adapter that exposes the FastAPI app defined in :mod:`md2star.api` as MCP tools,
 so an MCP-aware client (Claude Desktop, custom agents, IDE integrations, …) can
 call ``health`` / ``doctor`` / ``convert`` as first-class tools. Uses
-:mod:`fastmcp` (https://github.com/tadata-org/fastmcp), one line wraps
+:mod:`fastmcp` (https://github.com/PrefectHQ/fastmcp), one line wraps
 the whole existing HTTP surface, so the route definitions are never duplicated.
 
 Install the extra to pull in ``fastmcp``::
