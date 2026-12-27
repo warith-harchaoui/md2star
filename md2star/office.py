@@ -60,9 +60,11 @@ def find_soffice() -> str | None:
     Looks on ``PATH`` first (Homebrew, Linux packages, a test's fake), then in
     the standard macOS ``LibreOffice.app`` bundle.
     """
+    # Some Linux packages install only a libreoffice launcher.
     path = shutil.which("soffice") or shutil.which("libreoffice")
     if path:
         return path
+    # The macOS app bundle never puts soffice on PATH.
     return _MAC_APP if os.path.exists(_MAC_APP) else None
 
 
@@ -87,6 +89,8 @@ def profile_dir() -> Path:
 
 
 def _command(soffice: str, src: Path, out_dir: Path, profile: Path) -> list[str]:
+    # LibreOffice reads UserInstallation as a URL, hence as_uri() and not the
+    # bare path.
     return [
         soffice,
         f"-env:UserInstallation={profile.as_uri()}",
@@ -176,8 +180,10 @@ def to_pdf(src: Path, out_dir: Path, *, timeout: float = 180.0) -> Path:
                     last_rc,
                 )
 
+    # Both attempts failed: report the second, which ran without contention.
     if last_rc != 0:
         raise ConversionFailed("soffice", last_rc, last_stderr)
+    # Exit 0 without a PDF: LibreOffice gives no reason, so md2star names one.
     raise ConversionFailed(
         "soffice",
         0,
