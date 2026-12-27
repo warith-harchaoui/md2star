@@ -519,15 +519,15 @@ options as form fields: text-only returns JSON, twin returns a zip of
 
 ```bash
 # Text-only (JSON: {"filename": "report.md", "markdown": "..."})
-curl -sF file=@report.pdf http://localhost:8000/extract
+curl -sF file=@report.pdf http://localhost:8008/extract
 
 # Full twin (a report.zip containing report.md + assets/)
 curl -sF file=@report.pdf -F twin=true \
-     -o report.zip http://localhost:8000/extract
+     -o report.zip http://localhost:8008/extract
 
 # Twin + AI diagram reconstruction (implies twin; needs the [ocr] stack)
 curl -sF file=@architecture.pdf -F diagrams=true \
-     -o architecture.zip http://localhost:8000/extract
+     -o architecture.zip http://localhost:8008/extract
 ```
 
 ## 12. Template-Intelligent PPTX

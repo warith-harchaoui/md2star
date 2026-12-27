@@ -241,8 +241,8 @@ serveur MCP :
 pip install 'md2star[api,mcp]'
 
 md2star-api                    # FastAPI : /gui, /health, /doctor, /convert, /extract, /audit, docs sur /docs
-curl -F 'file=@rapport.md' 'http://localhost:8000/convert?fmt=docx' -o rapport.docx
-# ouvrez http://localhost:8000/gui pour un banc d'essai minimal dans le navigateur
+curl -F 'file=@rapport.md' 'http://localhost:8008/convert?fmt=docx' -o rapport.docx
+# ouvrez http://localhost:8008/gui pour un banc d'essai minimal dans le navigateur
 
 md2star-mcp                    # les mêmes routes en outils MCP (doctor, convert, extract, audit…)
 ```

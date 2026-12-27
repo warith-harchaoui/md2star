@@ -16,8 +16,8 @@ argparse side went away and click became the only parser.
 
 ```bash
 pip install 'md2star[api]'
-md2star-api                                   # serves on 0.0.0.0:8000 (MD2STAR_HOST / MD2STAR_PORT), docs at /docs
-curl -F 'file=@report.md' 'http://localhost:8000/convert?fmt=docx' -o out.docx
+md2star-api                                   # serves on 0.0.0.0:8008 (MD2STAR_HOST / MD2STAR_PORT), docs at /docs
+curl -F 'file=@report.md' 'http://localhost:8008/convert?fmt=docx' -o out.docx
 ```
 
 Endpoints: `GET /` (redirect to `/gui`), `GET /gui` (minimal browser bench),

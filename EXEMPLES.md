@@ -534,15 +534,15 @@ contenant `<stem>.md` + `assets/` :
 
 ```bash
 # Texte seul (JSON : {"filename": "report.md", "markdown": "..."})
-curl -sF file=@report.pdf http://localhost:8000/extract
+curl -sF file=@report.pdf http://localhost:8008/extract
 
 # Jumeau complet (un report.zip contenant report.md + assets/)
 curl -sF file=@report.pdf -F twin=true \
-     -o report.zip http://localhost:8000/extract
+     -o report.zip http://localhost:8008/extract
 
 # Jumeau + reconstruction IA des diagrammes (implique le jumeau ; nécessite la pile [ocr])
 curl -sF file=@architecture.pdf -F diagrams=true \
-     -o architecture.zip http://localhost:8000/extract
+     -o architecture.zip http://localhost:8008/extract
 ```
 
 ## 12. PPTX intelligent vis-à-vis du modèle

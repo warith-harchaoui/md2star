@@ -233,8 +233,8 @@ Prefer HTTP or MCP? md2star also ships a FastAPI surface and an MCP server:
 pip install 'md2star[api,mcp]'
 
 md2star-api                    # FastAPI: /gui, /health, /doctor, /convert, /extract, /audit, docs at /docs
-curl -F 'file=@report.md' 'http://localhost:8000/convert?fmt=docx' -o report.docx
-# open http://localhost:8000/gui for a minimal drop-a-file browser bench
+curl -F 'file=@report.md' 'http://localhost:8008/convert?fmt=docx' -o report.docx
+# open http://localhost:8008/gui for a minimal drop-a-file browser bench
 
 md2star-mcp                    # the same routes as MCP tools (doctor, convert, extract, audit…)
 ```
