@@ -63,3 +63,12 @@ def test_the_ordinary_conversion_still_writes(tmp_path: Path) -> None:
     assert main(["docx", str(source), "-o", str(target)]) == 0
     assert target.exists() and target.stat().st_size > 0
     assert source.read_text(encoding="utf-8").startswith("# Titre")
+
+
+def test_example_writes_the_bundled_markdown(tmp_path):
+    """The quick start converts a file nobody had; ``md2star example`` supplies it."""
+    from md2star.cli import main
+
+    out = tmp_path / "report.md"
+    assert main(["example", "-o", str(out)]) == 0
+    assert out.read_text(encoding="utf-8").startswith("# ")

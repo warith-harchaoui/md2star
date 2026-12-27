@@ -221,12 +221,13 @@ python -m pytest tests/ -v
 ```bash
 pipx install md2star          # une seule ligne : les quatre CLI + la GUI
 md2star doctor                # vérifie la santé de l'environnement
+md2star example -o rapport.md # l'exemple livré, de quoi convertir
 md2docx rapport.md            # markdown → DOCX
-md2pptx diapos.md             # markdown → PPTX
-md2pdf  article.md            # markdown → PDF (nécessite LibreOffice)
+md2pptx rapport.md            # markdown → PPTX
+md2pdf  rapport.md            # markdown → PDF (nécessite LibreOffice)
 md2star gui                   # éditeur navigateur local, aperçu PDF en direct
-md2star twin rapport.pdf      # n'importe quel document → un jumeau Markdown éditable
-md2star audit presentation.pptx  # ce qui cloche dans un deck : chevauchements, débordements, corps minuscule
+md2star twin rapport.pdf      # n'importe quel document → un jumeau Markdown éditable (pipx install 'md2star[ocr]')
+md2star audit rapport.pptx    # ce qui cloche dans un deck : chevauchements, débordements, corps minuscule (md2star[pptx])
 ```
 
 Vous préférez `pip` ? Deux fichiers `requirements` correspondent aux

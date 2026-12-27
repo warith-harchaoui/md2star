@@ -214,12 +214,13 @@ python -m pytest tests/ -v
 ```bash
 pipx install md2star          # one line, gets you the four CLIs + GUI
 md2star doctor                # confirm the environment is healthy
+md2star example -o report.md  # the bundled example, something to convert
 md2docx report.md             # markdown → DOCX
-md2pptx slides.md             # markdown → PPTX
-md2pdf  paper.md              # markdown → PDF (needs LibreOffice)
+md2pptx report.md             # markdown → PPTX
+md2pdf  report.md             # markdown → PDF (needs LibreOffice)
 md2star gui                   # local browser editor with live PDF preview
-md2star twin report.pdf       # any document → an editable Markdown twin
-md2star audit deck.pptx       # what is wrong with a deck: overlaps, overflow, tiny type
+md2star twin report.pdf       # any document → an editable Markdown twin (pipx install 'md2star[ocr]')
+md2star audit report.pptx     # what is wrong with a deck: overlaps, overflow, tiny type (md2star[pptx])
 ```
 
 Prefer plain `pip`? Two `requirements` files mirror the install profiles:

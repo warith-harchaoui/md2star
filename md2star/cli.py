@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 import click
 import os_helper as osh
@@ -730,6 +731,38 @@ def templates_path(ctx: click.Context, fmt: str, source: str | None) -> None:
     from .templates import cmd_path
 
     ctx.exit(cmd_path(fmt, source))
+
+
+@cli.command(name="example", context_settings=_CONTEXT)
+@click.option(
+    "-o",
+    "--output",
+    type=click.Path(dir_okay=False),
+    default=None,
+    help="Write the example here instead of stdout.",
+)
+def example_command(output: str | None) -> None:
+    """Print the bundled example Markdown, to try every converter on.
+
+    \f
+
+    The wheel ships it (``md2star/data/example.md``), the GUI serves it, yet a
+    newcomer following the quick start had no Markdown file to convert. Under
+    pipx no ``python`` can even see the package to find it.
+
+    Parameters
+    ----------
+    output : str or None
+        Destination file; stdout when omitted.
+    """
+    from importlib import resources  # noqa: PLC0415 — only this command reads it
+
+    text = resources.files("md2star.data").joinpath("example.md").read_text(encoding="utf-8")
+    if output is None:
+        click.echo(text, nl=False)
+    else:
+        Path(output).write_text(text, encoding="utf-8")
+        click.echo(output)
 
 
 @cli.command(name="cache-dir", context_settings=_CONTEXT)

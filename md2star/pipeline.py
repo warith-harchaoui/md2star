@@ -620,6 +620,10 @@ def convert(fmt: str, opts: ConvertOptions, pandoc_args: Sequence[str] = ()) -> 
             from .pptx_assemble import credit_pictures  # noqa: PLC0415 — pptx path only
 
             credit_pictures(docx_path, processed)
+        except ImportError:
+            # python-pptx is the [pptx] extra: the deck is whole without it,
+            # and a warning on every base-install run read like a fault.
+            logger.info("md2star: photo credits skipped (needs the [pptx] extra).")
         except Exception as exc:  # noqa: BLE001 — a missing credit never sinks the deck
             logger.warning(f"md2star warning: photo credits failed ({exc}); deck is complete.")
 
