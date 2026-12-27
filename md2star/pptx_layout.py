@@ -59,8 +59,10 @@ from best_engine_ai_helper import llm
 
 from md2star import pptx_fit
 
+from . import office
 from ._engine import engine
 from .cache import cache_dir
+from .errors import Md2starError
 from .logging import get_logger
 
 logger = get_logger(__name__)
@@ -480,46 +482,36 @@ def extract_layouts(template: Path) -> list[LayoutInfo]:
 
 
 # ── template page rendering (LibreOffice + poppler; optional) ───────────────
-def _find_soffice() -> str | None:
-    """Locate ``soffice``, reusing the CLI's resolver to avoid drift."""
-    try:
-        from .pipeline import _find_soffice as _engine_find_soffice  # noqa: PLC0415
-
-        return _engine_find_soffice()
-    except ImportError:
-        path = shutil.which("soffice") or shutil.which("libreoffice")
-        if path:
-            return path
-        mac_app = "/Applications/LibreOffice.app/Contents/MacOS/soffice"
-        return mac_app if Path(mac_app).exists() else None
+_RENDER_UNAVAILABLE_SAID = False
 
 
 def _render_all_pages(template: Path, *, dpi: int = 110) -> dict[int, bytes]:
     """Render every page of *template* to PNG bytes, keyed by 1-based page.
 
-    ``soffice --headless --convert-to pdf`` then ``pdftoppm -png``. Returns an
-    empty dict (never raises) when LibreOffice or ``pdftoppm`` is absent, or the
-    conversion otherwise fails — callers degrade to caption-less catalogs.
+    :func:`md2star.office.to_pdf` then ``pdftoppm -png``. Returns an empty
+    dict (never raises) when LibreOffice or ``pdftoppm`` is absent, or the
+    conversion fails: callers degrade to caption-less catalogs. That policy is
+    this function's decision, and it is said out loud: a failure is a warning
+    carrying LibreOffice's own text, a missing tool a warning once per process.
     """
-    soffice = _find_soffice()
+    global _RENDER_UNAVAILABLE_SAID  # noqa: PLW0603 — one notice per process
     pdftoppm = shutil.which("pdftoppm")
-    if soffice is None or pdftoppm is None:
-        logger.debug("template rendering unavailable (soffice=%s, pdftoppm=%s)", soffice, pdftoppm)
+    if office.find_soffice() is None or pdftoppm is None:
+        if not _RENDER_UNAVAILABLE_SAID:
+            _RENDER_UNAVAILABLE_SAID = True
+            logger.warning(
+                "smart-layout: template thumbnails skipped (needs LibreOffice and "
+                "pdftoppm; found soffice=%s, pdftoppm=%s)",
+                office.find_soffice(),
+                pdftoppm,
+            )
         return {}
     try:
         # A fresh temp dir per call: soffice writes its PDF next to nothing we
         # control (it derives the output name from the input stem), so an
         # isolated dir is the simplest way to avoid collisions across calls.
         with tempfile.TemporaryDirectory() as d:
-            subprocess.run(
-                [soffice, "--headless", "--convert-to", "pdf", "--outdir", d, str(template)],
-                check=True,
-                capture_output=True,
-                timeout=180,
-            )
-            pdf = Path(d) / (template.stem + ".pdf")
-            if not pdf.exists():
-                return {}
+            pdf = office.to_pdf(Path(template), Path(d), timeout=180)
             # 110dpi is the PoC's own validated choice: enough detail for a
             # VLM caption/compare pass, small enough that a 20-40 layout
             # template renders and uploads quickly.
@@ -533,10 +525,10 @@ def _render_all_pages(template: Path, *, dpi: int = 110) -> dict[int, bytes]:
             for f in sorted(Path(d).glob("p-*.png")):
                 out[int(f.stem.split("-")[-1])] = f.read_bytes()
             return out
-    except (subprocess.SubprocessError, OSError) as exc:
-        # A timed-out or crashed soffice/pdftoppm must not be fatal — the
-        # caller's catalog build just proceeds without captions/thumbnails.
-        logger.debug("template render failed: %s", exc)
+    except (Md2starError, subprocess.SubprocessError, OSError) as exc:
+        # A timed-out or crashed soffice/pdftoppm must not be fatal: the
+        # catalog build proceeds without captions/thumbnails, and says so.
+        logger.warning("smart-layout: could not render %s to thumbnails: %s", template.name, exc)
         return {}
 
 

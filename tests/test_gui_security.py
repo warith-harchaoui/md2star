@@ -286,29 +286,30 @@ def test_a_newline_cannot_split_the_render_response(live_server, monkeypatch) ->
 
     # A converter that succeeds while warning in several lines, which is the
     # "rendered OK, with warnings" case the header exists to carry.
-    def fake_convert(fmt, opts) -> int:  # noqa: ANN001 - ConvertOptions
-        out = Path(opts.output)
+    from md2star.pipeline import ConvertResult
+
+    def fake_convert(source, fmt, *, options) -> ConvertResult:  # noqa: ANN001, ARG001
+        out = Path(options.output)
         out.write_bytes(b"%PDF-1.4 real output")
         # Shaped exactly like a splitting payload: a plausible warning, then a
         # forged header, then the blank line that would end the header block,
         # then a body of the attacker's choosing.
-        sys.stderr.write(
-            "\r\n".join(
-                [
-                    "md2star warning: postprocess failed",
-                    "X-Injected: yes",
-                    "",
-                    "<html>forged body</html>",
-                ]
-            )
+        warning = "\r\n".join(
+            [
+                "md2star warning: postprocess failed",
+                "X-Injected: yes",
+                "",
+                "<html>forged body</html>",
+            ]
         )
-        return 0
+        return ConvertResult(path=out, warnings=(warning,))
 
-    # Patched at its source: the handler does `from .pipeline import convert`
-    # inside the request, so the name it resolves is md2star.pipeline's.
+    # Patched at its source: the handler does `from .pipeline import
+    # convert_document` inside the request, so the name it resolves is
+    # md2star.pipeline's.
     import md2star.pipeline
 
-    monkeypatch.setattr(md2star.pipeline, "convert", fake_convert)
+    monkeypatch.setattr(md2star.pipeline, "convert_document", fake_convert)
 
     body = json.dumps({"markdown": "# hi\n", "format": "pdf"})
     sock = socket.create_connection(("127.0.0.1", port), timeout=30)

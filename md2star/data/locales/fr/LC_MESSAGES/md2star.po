@@ -319,6 +319,24 @@ msgstr "Installez-le pour activer la sortie PDF :\n  macOS :   brew install --ca
 msgid "Install it to convert this format to PDF first:\n  macOS:   brew install --cask libreoffice\n  Ubuntu:  sudo apt install libreoffice\n  Windows: winget install --id TheDocumentFoundation.LibreOffice\n  other:   https://www.libreoffice.org/download/"
 msgstr "Installez-le pour convertir d'abord ce format en PDF :\n  macOS :   brew install --cask libreoffice\n  Ubuntu :  sudo apt install libreoffice\n  Windows : winget install --id TheDocumentFoundation.LibreOffice\n  autre :   https://www.libreoffice.org/download/"
 
+msgid "Install it:\n  macOS:   brew install --cask libreoffice\n  Ubuntu:  sudo apt install libreoffice\n  Windows: winget install --id TheDocumentFoundation.LibreOffice\n  other:   https://www.libreoffice.org/download/"
+msgstr "Installez-le :\n  macOS :   brew install --cask libreoffice\n  Ubuntu :  sudo apt install libreoffice\n  Windows : winget install --id TheDocumentFoundation.LibreOffice\n  autre :   https://www.libreoffice.org/download/"
+
+msgid "LibreOffice (`soffice`) not found"
+msgstr "LibreOffice (`soffice`) introuvable"
+
+msgid "%(tool)s failed with exit code %(code)s"
+msgstr "%(tool)s a échoué avec le code de sortie %(code)s"
+
+msgid "LibreOffice timed out after %(seconds)ds on %(name)s"
+msgstr "LibreOffice n'a pas fini %(name)s en %(seconds)d s"
+
+msgid "LibreOffice wrote no PDF for %(name)s, even in a private profile"
+msgstr "LibreOffice n'a écrit aucun PDF pour %(name)s, même dans un profil privé"
+
+msgid "unknown format %(fmt)s; expected docx, pptx or pdf"
+msgstr "format inconnu %(fmt)s ; formats attendus : docx, pptx ou pdf"
+
 # ── md2star doctor (translated at render time; --json stays English) ─────
 msgid "Core"
 msgstr "Essentiel"

@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`md2star.convert(source, fmt, *, output, options)`.** The package exports the conversion itself. It returns a `ConvertResult` (the path written, the warnings of this call) and raises `ConversionFailed` with the tool, its exit code and its stderr when Pandoc or LibreOffice fails. `md2star.pipeline.convert`, which returns an exit code, still works for the command line.
 - **`md2star example`.** It prints the example Markdown shipped in the wheel, or writes it to a file with `-o FILE`. The quick start converted a file nobody had. Under pipx, no `python` sees the package to find the example.
 
 ### Changed
@@ -21,6 +22,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Pandoc's error text reaches the API, the GUI and the CLI.** md2star never captured what Pandoc printed on failure. The HTTP API answered 500 "conversion produced no output file" with no reason, the GUI showed an empty panel and a library caller got a bare integer. The API now answers 422 with Pandoc's text in `detail`, the GUI shows it and the CLI prints it before exiting with Pandoc's code. `/extract` reports a LibreOffice failure the same way.
+- **Two renders in the GUI keep their warnings apart.** The GUI swapped the process-wide `sys.stderr` around each render on a threaded server, so two renders at once read each other's warnings. Each render now receives only the warnings its own thread logged.
+- **The twin and the template thumbnails run LibreOffice under a private profile.** Only `md2pdf` used one. Whenever the user's own LibreOffice was open, `md2star twin` on a `.odt` or `.rtf` failed with "could not convert" and the template thumbnails of `--smart-layout` vanished without a message. One module, `md2star/office.py`, now starts LibreOffice for all three paths, with the retry in a throwaway profile. A thumbnail failure is a warning quoting LibreOffice.
 - **`md2star-api` and `md2star-mcp` without their extra print one line.** A missing extra ended in a traceback that buried the install command. Each command, `--help` included, now prints that command (`pip install 'md2star[api]'` for the first, `pip install 'md2star[api,mcp]'` for the second) on one line and exits 1. A library import of the module raises `ImportError` as before.
 
 ## [3.14.1] - 2026-12-19

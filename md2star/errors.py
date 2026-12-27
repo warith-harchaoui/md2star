@@ -134,6 +134,48 @@ class ConversionError(Md2starError):
     )
 
 
+class ConversionFailed(ConversionError, RuntimeError):  # noqa: N818 — named for what happened
+    """An external tool (Pandoc, LibreOffice) failed, with its own words.
+
+    Raised by :func:`md2star.convert` and by :mod:`md2star.office`. The three
+    attributes are the whole diagnosis, so no caller has to re-run anything to
+    learn why: the CLI prints them, the HTTP API turns them into a status and a
+    ``detail``, the GUI shows them in its warnings panel.
+
+    It also subclasses :class:`RuntimeError`, which the twin path raised for a
+    LibreOffice failure before this class existed; a caller that catches that
+    keeps working.
+
+    Attributes
+    ----------
+    tool : str
+        ``"pandoc"`` or ``"soffice"``.
+    returncode : int or None
+        The tool's exit code; ``None`` when md2star stopped it on a timeout.
+        ``0`` happens too, for LibreOffice exiting cleanly without a document.
+    stderr : str
+        What the tool printed on its standard error, stripped.
+    """
+
+    _NAMES = {"pandoc": "Pandoc", "soffice": "LibreOffice"}
+
+    def __init__(
+        self, tool: str, returncode: int | None, stderr: str, *, reason: str | None = None
+    ) -> None:
+        from .i18n import gettext as _  # noqa: PLC0415 — i18n must not import errors
+
+        self.tool = tool
+        self.returncode = returncode
+        self.stderr = stderr.strip()
+        headline = reason or _("%(tool)s failed with exit code %(code)s") % {
+            "tool": self._NAMES.get(tool, tool),
+            "code": returncode,
+        }
+        # The tool's text is the reason; the generic hint would only send the
+        # reader looking for output that is already on the next line.
+        super().__init__(f"{headline}\n{self.stderr}" if self.stderr else headline, hint="")
+
+
 class InvalidInputError(Md2starError):
     """Input file doesn't exist, isn't readable, or has a wrong extension."""
 
@@ -153,6 +195,22 @@ class UnsafePathError(Md2starError):
     )
 
 
+def http_status(exc: Md2starError) -> int:
+    """The HTTP status that fits *exc*, shared by the API and the GUI server.
+
+    A missing tool is the host's problem (503), bad input the caller's (400),
+    a document Pandoc refused to read is unprocessable (422). Anything else,
+    LibreOffice failing on a document Pandoc accepted included, is ours (500).
+    """
+    if isinstance(exc, MissingDependencyError):
+        return 503
+    if isinstance(exc, InvalidInputError | UnsafePathError):
+        return 400
+    if isinstance(exc, ConversionFailed) and exc.tool == "pandoc":
+        return 422
+    return 500
+
+
 # Explicit public surface: ``from md2star.errors import *`` re-exports only
 # these names, and it documents the intended API for downstream importers.
 __all__ = [
@@ -161,6 +219,8 @@ __all__ = [
     "TemplateNotFoundError",
     "RemoteResourceDisabledError",
     "ConversionError",
+    "ConversionFailed",
     "InvalidInputError",
     "UnsafePathError",
+    "http_status",
 ]

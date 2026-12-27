@@ -30,16 +30,14 @@ Author
 
 from __future__ import annotations
 
-import os
 import re
-import shutil
-import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import os_helper as osh
 
+from . import office
 from .errors import MissingDependencyError
 from .i18n import gettext as _
 from .logging import get_logger
@@ -240,36 +238,16 @@ def _placeholder_re(img: TwinImage) -> re.Pattern[str]:
     return re.compile(rf"!\[[^\]]*\]\(image_{img.image_index}\.{ext}\)")
 
 
-def _find_soffice() -> str | None:
-    """Locate the ``soffice`` binary, reusing the CLI's resolver to stay DRY.
-
-    Imported lazily so the (heavy-ish) CLI module never loads just because
-    something imported :mod:`md2star.reverse`; there is no import cycle today
-    (``cli`` does not import ``reverse``), and the fallback keeps this module
-    working even if that ever changes.
-    """
-    try:
-        from .pipeline import _find_soffice as _engine_find_soffice
-
-        return _engine_find_soffice()
-    except Exception:  # noqa: BLE001 — a resolver problem must never crash extraction
-        # Minimal inline fallback mirroring the CLI's search order.
-        path = shutil.which("soffice") or shutil.which("libreoffice")
-        if path:
-            return path
-        mac_app = "/Applications/LibreOffice.app/Contents/MacOS/soffice"
-        return mac_app if os.path.exists(mac_app) else None
-
-
 def _soffice_to_pdf(src: Path, out_dir: Path) -> Path:
-    """Render *src* to a PDF in *out_dir* via headless LibreOffice; return it.
+    """Render *src* to a PDF in *out_dir* via :func:`md2star.office.to_pdf`.
 
     This is the "plausibly convertible to a PDF" on-ramp: any office/markup
     format LibreOffice can open is normalized to PDF first, so every non-native
     input funnels into the same Kreuzberg+OCR extraction path as a real PDF.
+    A LibreOffice failure raises :class:`~md2star.errors.ConversionFailed`,
+    which is also a ``RuntimeError``, the type this path always raised.
     """
-    soffice = _find_soffice()
-    if soffice is None:
+    if office.find_soffice() is None:
         raise MissingDependencyError(
             _("reading %(ext)s back to Markdown needs LibreOffice (`soffice`)")
             % {"ext": src.suffix},
@@ -281,19 +259,7 @@ def _soffice_to_pdf(src: Path, out_dir: Path) -> Path:
                 "  other:   https://www.libreoffice.org/download/"
             ),
         )
-
-    # soffice writes a sibling ``<stem>.pdf`` in --outdir and gives us no control
-    # over the name, so we point it at *out_dir* and pick up the known filename.
-    cmd = [soffice, "--headless", "--convert-to", "pdf", "--outdir", str(out_dir), str(src)]
-    try:
-        proc = subprocess.run(cmd, capture_output=True, timeout=180, check=False)
-    except subprocess.TimeoutExpired as exc:
-        raise RuntimeError(f"LibreOffice timed out converting {src.name} to PDF") from exc
-    produced = out_dir / (src.stem + ".pdf")
-    if proc.returncode != 0 or not produced.exists():
-        stderr = proc.stderr.decode("utf-8", errors="replace").strip()
-        raise RuntimeError(f"LibreOffice could not convert {src.name} to PDF: {stderr}")
-    return produced
+    return office.to_pdf(src, out_dir, timeout=180)
 
 
 def _normalize_to_readable(src: Path, workdir: Path) -> Path:

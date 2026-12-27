@@ -724,7 +724,8 @@ class _Handler(BaseHTTPRequestHandler):
 
         # The engine is imported lazily so a thread that never converts does
         # not pay the import cost of pandoc / lua-filter resolution.
-        from .pipeline import ConvertOptions, convert
+        from .errors import Md2starError, http_status
+        from .pipeline import ConvertOptions, convert_document
 
         # Each render runs in a throwaway folder (auto-removed on exit) so the
         # user's disk stays clean and concurrent renders can't collide.
@@ -762,31 +763,26 @@ class _Handler(BaseHTTPRequestHandler):
                 reference_doc=str(uploaded) if uploaded is not None else None,
             )
 
-            # Capture the CLI's stdout/stderr so we can surface failures
-            # back to the browser instead of silently letting them drop
-            # into the server terminal.
-            stderr_buf = _StdRedirect(sys.stderr)
-            rc: int
+            # The engine returns its warnings and raises with the tool's own
+            # text, per call and per thread. Swapping the process-wide
+            # sys.stderr, as this handler once did, mixed the output of two
+            # renders running at once on this threaded server, and never saw
+            # Pandoc's message anyway: a child process writes to the file
+            # descriptor, not through sys.stderr.
             try:
-                with stderr_buf:
-                    rc = convert(fmt, options)
-            except SystemExit as exc:  # a nested surface asking to stop
-                rc = int(exc.code or 1)
-            except Exception as exc:  # noqa: BLE001
-                rc = 1
-                stderr_buf.captured += f"\nmd2star gui: unexpected error: {exc}\n"
-
-            # Failure (non-zero exit or no output file) → a JSON 500 carrying the
-            # captured stderr so the editor can show *why* the render failed.
-            if rc != 0 or not out_path.exists():
-                err_body = json.dumps(
-                    {
-                        "ok": False,
-                        "exit_code": rc,
-                        "stderr": stderr_buf.captured,
-                    }
-                ).encode("utf-8")
-                self.send_response(500)
+                result = convert_document(md_path, fmt, options=options)
+            except (Exception, SystemExit) as exc:  # noqa: BLE001 — every failure answers in JSON
+                if isinstance(exc, Md2starError):
+                    status = http_status(exc)
+                    exit_code = getattr(exc, "returncode", None) or 1
+                    text = f"{exc}\n{exc.hint}" if exc.hint else str(exc)
+                else:
+                    status, exit_code = 500, 1
+                    text = f"md2star gui: unexpected error: {exc}"
+                err_body = json.dumps({"ok": False, "exit_code": exit_code, "stderr": text}).encode(
+                    "utf-8"
+                )
+                self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(err_body)))
                 self.end_headers()
@@ -795,7 +791,7 @@ class _Handler(BaseHTTPRequestHandler):
 
             # Success → stream the rendered bytes inline with the right MIME so
             # PDF.js can preview a PDF and DOCX/PPTX download cleanly.
-            data = out_path.read_bytes()
+            data = result.path.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", _OUTPUT_MIME[fmt])
             self.send_header("Content-Length", str(len(data)))
@@ -804,14 +800,13 @@ class _Handler(BaseHTTPRequestHandler):
                 "Content-Disposition",
                 f'inline; filename="md2star-output.{fmt}"',
             )
-            # Forward any stderr from the CLI so the GUI can show "rendered
-            # OK, with warnings" — pulling the bytes through a header keeps
-            # the body a clean PDF/DOCX/PPTX stream.
+            # Forward this render's warnings so the GUI can show "rendered OK,
+            # with warnings"; a header keeps the body a clean document stream.
             # Flattened to a single line on the way out: this is free text
             # reaching a header, and send_header validates nothing (see
             # _single_line_header). The failure path above carries the same
             # text in JSON, where the encoder escapes it already.
-            warned = _single_line_header(stderr_buf.captured)
+            warned = _single_line_header("\n".join(result.warnings))
             if warned:
                 self.send_header("X-Md2star-Stderr", warned)
             self.end_headers()
@@ -1358,42 +1353,6 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(data)
-
-
-class _StdRedirect:
-    """Tiny context manager that captures ``sys.stderr`` writes into a string.
-
-    Used to wrap the synchronous ``convert`` call so any warnings the engine
-    emits (failed mermaid render, deraison.ai download fallback, …) can be
-    surfaced to the GUI instead of vanishing into the server terminal.
-    """
-
-    def __init__(self, original: Any) -> None:
-        self.original = original
-        self.captured = ""
-
-    def __enter__(self) -> _StdRedirect:
-        sys.stderr = self  # type: ignore[assignment]
-        return self
-
-    def __exit__(self, *_: Any) -> None:
-        sys.stderr = self.original
-
-    def write(self, chunk: str) -> int:
-        # Pass through to the real stderr so the developer launching the
-        # server still sees the messages live.
-        try:
-            self.original.write(chunk)
-        except Exception:
-            pass
-        self.captured += chunk
-        return len(chunk)
-
-    def flush(self) -> None:
-        try:
-            self.original.flush()
-        except Exception:
-            pass
 
 
 # ─────────────────────────────────────────────────────────────────────

@@ -8,7 +8,11 @@ Since 3.10.0 the single command line is click (see :mod:`md2star.cli`), the
 parsing happens there once, and every caller hands this module a typed
 :class:`ConvertOptions` instead of a string list.
 
-:func:`convert` orchestrates the four steps:
+:func:`convert_document` (exported as :func:`md2star.convert`) orchestrates
+the four steps, returns a :class:`ConvertResult` and raises
+:class:`~md2star.errors.ConversionFailed` with the tool's own stderr when
+Pandoc or LibreOffice fails. :func:`convert` is the command line's face of it:
+it prints ``Wrote: …`` and returns an exit code, as it always has.
 
 1. **Preprocess** the input Markdown via :func:`md2star.preprocess_markdown`.
 2. **Resolve the reference template**: prefer ``template.{docx,pptx}`` next
@@ -38,18 +42,23 @@ Author
 from __future__ import annotations
 
 import contextlib
+import logging
 import os
 import shutil
 import subprocess
-from collections.abc import Sequence
-from dataclasses import dataclass
+import threading
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass, field, replace
 from importlib import resources
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import os_helper as osh
 
+from . import office
 from .cache import cache_dir
 from .errors import (
+    ConversionFailed,
     InvalidInputError,
     Md2starError,
     MissingDependencyError,
@@ -64,6 +73,9 @@ from .postprocess import (
     strip_trailing_line_breaks,
 )
 from .preprocessing import preprocess_markdown
+
+if TYPE_CHECKING:
+    from .pptx_audit import Finding
 
 # Module logger — a dotted child of the root "md2star" logger, so it inherits
 # the handler + level installed by ``configure_logging`` at CLI startup.
@@ -272,8 +284,15 @@ def _run_pandoc(
     output: Path,
     reference_doc: Path | None,
     extra_args: list[str],
-) -> int:
-    """Spawn pandoc with our Lua filter + metadata, return its exit code."""
+) -> None:
+    """Run pandoc with our Lua filter + metadata; raise if it fails.
+
+    Pandoc's stderr is captured, never left on the inherited descriptor where
+    only a terminal could see it. On success each line is logged (``[INFO]``
+    lines at info, the rest as warnings), so the CLI prints them as before and
+    :func:`convert_document` collects them. On failure the text goes into
+    :class:`ConversionFailed`.
+    """
     # _require_pandoc raises MissingDependencyError (→ exit 127) if absent.
     pandoc = _require_pandoc()
     # Base invocation: our bundled Lua filter + metadata defaults are always on.
@@ -295,7 +314,15 @@ def _run_pandoc(
         cmd.extend(["--reference-doc", str(reference_doc)])
     # Verbatim pandoc pass-through comes last so users can override anything.
     cmd.extend(extra_args)
-    return subprocess.call(cmd)
+    proc = subprocess.run(cmd, stderr=subprocess.PIPE, check=False)
+    stderr = proc.stderr.decode("utf-8", errors="replace").strip()
+    if proc.returncode != 0:
+        raise ConversionFailed("pandoc", proc.returncode, stderr)
+    for line in stderr.splitlines():
+        if line.startswith(("[INFO]", "[DEBUG]")):
+            logger.info("pandoc: %s", line)
+        elif line.strip():
+            logger.warning("pandoc: %s", line)
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -396,33 +423,192 @@ class ConvertOptions:
 # ─────────────────────────────────────────────────────────────────────
 
 
+_FORMATS = ("docx", "pptx", "pdf")
+
+
+@dataclass(frozen=True)
+class ConvertResult:
+    """What one conversion produced, returned by :func:`convert_document`.
+
+    Attributes
+    ----------
+    path : pathlib.Path
+        The document written.
+    warnings : tuple of str
+        Every warning md2star (Pandoc's included) logged during this call,
+        from this thread only, so two conversions running at once in one
+        process never read each other's.
+    slides : int or None
+        ``--smart-layout`` only: how many slides the deck holds.
+    placed : int or None
+        ``--smart-layout`` only: how many of them found a layout.
+    cloned : int
+        ``--smart-layout`` only: how many were built on the template's own
+        example pages.
+    findings : tuple of Finding
+        ``--smart-layout`` only: the closing :func:`md2star.pptx_audit.audit`.
+    """
+
+    path: Path
+    warnings: tuple[str, ...] = ()
+    slides: int | None = None
+    placed: int | None = None
+    cloned: int = 0
+    findings: tuple[Finding, ...] = field(default=())
+
+
+class _ThisThreadsWarnings(logging.Handler):
+    """Collect the warnings one thread logs on the ``md2star`` logger.
+
+    The GUI server converts on several threads at once. A handler that kept
+    every record would hand one render the other's warnings, which is what
+    swapping ``sys.stderr`` did before; the thread id on each record is what
+    tells them apart.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(level=logging.WARNING)
+        self.thread = threading.get_ident()
+        self.messages: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if record.thread == self.thread:
+            self.messages.append(record.getMessage())
+
+
+@contextlib.contextmanager
+def _warnings_of_this_thread() -> Iterator[list[str]]:
+    handler = _ThisThreadsWarnings()
+    root = logging.getLogger("md2star")
+    root.addHandler(handler)
+    try:
+        yield handler.messages
+    finally:
+        root.removeHandler(handler)
+
+
+def convert_document(
+    source: str | os.PathLike[str],
+    fmt: str,
+    *,
+    output: str | os.PathLike[str] | None = None,
+    options: ConvertOptions | None = None,
+    pandoc_args: Sequence[str] = (),
+) -> ConvertResult:
+    """Convert a Markdown file to DOCX, PPTX or PDF. Exported as ``md2star.convert``.
+
+    Parameters
+    ----------
+    source : str or path-like
+        The ``.md`` file. It wins over ``options.input``.
+    fmt : {"docx", "pptx", "pdf"}
+        Target format. ``pdf`` renders a DOCX first and hands it to LibreOffice.
+    output : str or path-like, optional
+        Destination. It wins over ``options.output``; when both are absent the
+        document lands next to *source* with the format's extension.
+    options : ConvertOptions, optional
+        Everything else (metadata, template, offline, smart layout).
+    pandoc_args : sequence of str, optional
+        Flags forwarded to Pandoc verbatim and last, so they override anything
+        md2star chose (``("--toc",)``).
+
+    Returns
+    -------
+    ConvertResult
+        The path written plus the warnings this call logged. Nothing is
+        printed on standard output.
+
+    Raises
+    ------
+    ConversionFailed
+        Pandoc or LibreOffice failed; ``tool``, ``returncode`` and ``stderr``
+        say how.
+    MissingDependencyError
+        Pandoc, or LibreOffice for a PDF, is not installed.
+    InvalidInputError
+        Unknown format, missing or non-UTF-8 source, output equal to source.
+    Md2starError
+        Any other failure md2star anticipated.
+    """
+    if fmt not in _FORMATS:
+        raise InvalidInputError(
+            _("unknown format %(fmt)s; expected docx, pptx or pdf") % {"fmt": fmt}
+        )
+    base = options if options is not None else ConvertOptions(input=os.fspath(source))
+    opts = replace(
+        base,
+        input=os.fspath(source),
+        output=os.fspath(output) if output is not None else base.output,
+    )
+    # Wire the logging surface first, before any resolver/preprocess step can
+    # emit a diagnostic, so --verbose/--quiet take effect for the whole run.
+    configure_logging(verbose=opts.verbose, quiet=opts.quiet)
+    with _warnings_of_this_thread() as caught:
+        result = _convert(fmt, opts, pandoc_args)
+    return replace(result, warnings=tuple(caught))
+
+
 def convert(fmt: str, opts: ConvertOptions, pandoc_args: Sequence[str] = ()) -> int:
-    """Run the full Markdown → .docx/.pptx/.pdf pipeline. Returns the exit code.
+    """Run the conversion for the command line: print ``Wrote:``, return a code.
+
+    The entry point every in-tree caller used before :func:`convert_document`
+    existed, kept with its signature and return type. A Pandoc or LibreOffice
+    failure is logged with the tool's own text and turned into its exit code;
+    every other :class:`Md2starError` still propagates, as the CLI expects.
 
     Parameters
     ----------
     fmt : {"docx", "pptx", "pdf"}
-        Target format. ``pdf`` renders a DOCX first and hands it to soffice.
+        Target format.
     opts : ConvertOptions
         The parsed md2star options. See the dataclass for each field.
     pandoc_args : sequence of str, optional
         Flags md2star does not know, forwarded to Pandoc **verbatim and last**
-        so they override anything md2star chose. This is the feature the whole
-        tool is built around — ``md2docx report.md --toc`` has to reach Pandoc
-        as ``--toc`` — so it is a plain list here rather than something parsed.
+        so they override anything md2star chose. The whole tool is built
+        around this feature: ``md2docx report.md --toc`` has to reach Pandoc
+        as ``--toc``.
 
     Returns
     -------
     int
-        ``0`` on success; a non-zero code (Pandoc's, or soffice's) otherwise.
+        ``0`` on success; Pandoc's or LibreOffice's code otherwise (``1`` when
+        the tool timed out or exited 0 without a document).
     """
+    try:
+        result = convert_document(opts.input, fmt, options=opts, pandoc_args=pandoc_args)
+    except ConversionFailed as exc:
+        logger.error("md2%s: %s", fmt, exc)
+        return exc.returncode or 1
+    _print_result(result)
+    return 0
+
+
+def _print_result(result: ConvertResult) -> None:
+    """The command line's report on standard output."""
+    if result.placed is None:
+        print(_("Wrote: %(path)s") % {"path": result.path})
+        return
+    # Never `_("")`: the empty msgid is a catalogue's own metadata header, and
+    # translating it would hand the user the Content-Type of the .mo file.
+    note = (
+        _(", %(cloned)d from the template's own pages") % {"cloned": result.cloned}
+        if result.cloned
+        else ""
+    )
+    print(
+        _("Wrote: %(path)s (%(placed)d/%(total)d slides%(note)s)")
+        % {"path": result.path, "placed": result.placed, "total": result.slides, "note": note}
+    )
+    from .pptx_audit import summarise  # noqa: PLC0415 — pptx path only
+
+    print(summarise(list(result.findings), slides=result.slides))
+
+
+def _convert(fmt: str, opts: ConvertOptions, pandoc_args: Sequence[str]) -> ConvertResult:
+    """The pipeline itself, behind :func:`convert_document`."""
     # A fresh list: callers pass tuples, and the metadata flags below are
     # appended to it before `_run_pandoc` sees it.
     pandoc_extras = list(pandoc_args)
-
-    # Wire the logging surface first, before any resolver/preprocess step can
-    # emit a diagnostic, so --verbose/--quiet take effect for the whole run.
-    configure_logging(verbose=opts.verbose, quiet=opts.quiet)
 
     in_path = Path(opts.input).expanduser().resolve()
     if not in_path.exists():
@@ -586,10 +772,8 @@ def convert(fmt: str, opts: ConvertOptions, pandoc_args: Sequence[str] = ()) -> 
         temp_path = Path(temp_name)
         Path(temp_path).write_text(processed, encoding="utf-8")
 
-        # 4. Run pandoc → DOCX (always, even for PDF).
-        rc = _run_pandoc(docx_fmt, temp_path, docx_path, reference_doc, pandoc_extras)
-        if rc != 0:
-            return rc
+        # 4. Run pandoc → DOCX (always, even for PDF). Raises with its stderr.
+        _run_pandoc(docx_fmt, temp_path, docx_path, reference_doc, pandoc_extras)
 
     # 5. DOCX-only postprocess: re-inject MyTable / MyTableSmall styles, then
     #    centre standalone (non-table) images — Pandoc leaves them left-aligned.
@@ -643,14 +827,13 @@ def convert(fmt: str, opts: ConvertOptions, pandoc_args: Sequence[str] = ()) -> 
                 f"md2star warning: TableNormal0 strip failed ({exc}); "
                 "PDF tables may render with empty cells."
             )
-        rc = _convert_docx_to_pdf(docx_path, out_path)
-        # Always remove the intermediate DOCX — the user asked for a PDF.
-        docx_path.unlink(missing_ok=True)
-        if rc != 0:
-            return rc
+        try:
+            _convert_docx_to_pdf(docx_path, out_path)
+        finally:
+            # Always remove the intermediate DOCX — the user asked for a PDF.
+            docx_path.unlink(missing_ok=True)
 
-    print(_("Wrote: %(path)s") % {"path": out_path})
-    return 0
+    return ConvertResult(path=out_path)
 
 
 def _mermaid_renderer(out_dir: Path):
@@ -674,7 +857,7 @@ def _mermaid_renderer(out_dir: Path):
 
 def _convert_smart_layout(
     fmt: str, in_path: Path, out_path: Path, processed: str, opts: ConvertOptions
-) -> int:
+) -> ConvertResult:
     """Route ``md2pptx --smart-layout`` through the AI layout assembler.
 
     Bypasses Pandoc and the whole reference-doc pipeline: ``--template``
@@ -783,22 +966,6 @@ def _convert_smart_layout(
             reference_slides=reference_slides,
             min_pt=min_pt,
         )
-    # Never `_("")`: the empty msgid is a catalogue's own metadata header, and
-    # translating it would hand the user the Content-Type of the .mo file.
-    note = (
-        _(", %(cloned)d from the template's own pages") % {"cloned": result.cloned}
-        if result.cloned
-        else ""
-    )
-    print(
-        _("Wrote: %(path)s (%(placed)d/%(total)d slides%(note)s)")
-        % {
-            "path": result.pptx_path,
-            "placed": result.placed,
-            "total": result.total,
-            "note": note,
-        }
-    )
     if reference_slides and not result.cloned:
         # Asked for and silently not delivered is the worst outcome here: the
         # flag is only ever as good as the template's example pages, and a
@@ -812,12 +979,17 @@ def _convert_smart_layout(
     # stages did or could not do — no model, no render — so a conversion on a
     # machine with no VLM still reports whether anything overlaps, bleeds off
     # the canvas, or needs type nobody can read. See md2star/pptx_audit.py.
-    from .pptx_audit import audit, log_findings, summarise  # noqa: PLC0415
+    from .pptx_audit import audit, log_findings  # noqa: PLC0415
 
     findings = audit(result.pptx_path, min_pt=min_pt)
     log_findings(findings)
-    print(summarise(findings, slides=result.total))
-    return 0
+    return ConvertResult(
+        path=Path(result.pptx_path),
+        slides=result.total,
+        placed=result.placed,
+        cloned=result.cloned,
+        findings=tuple(findings),
+    )
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -825,46 +997,17 @@ def _convert_smart_layout(
 # ─────────────────────────────────────────────────────────────────────
 
 
-def _find_soffice() -> str | None:
-    """Return the absolute path to ``soffice``, or None if not found.
+def _convert_docx_to_pdf(docx_path: Path, pdf_path: Path) -> None:
+    """Render *docx_path* to *pdf_path* via :func:`md2star.office.to_pdf`.
 
-    Looks first on ``PATH`` (covers Homebrew / Linux package installs),
-    then in the standard macOS LibreOffice.app bundle location.
+    Raises
+    ------
+    MissingDependencyError
+        No LibreOffice, with the md2pdf install hint.
+    ConversionFailed
+        LibreOffice failed; its stderr is on the exception.
     """
-    path = shutil.which("soffice") or shutil.which("libreoffice")
-    if path:
-        return path
-    mac_app = "/Applications/LibreOffice.app/Contents/MacOS/soffice"
-    if os.path.exists(mac_app):
-        return mac_app
-    return None
-
-
-def _soffice_profile() -> Path:
-    """The LibreOffice user profile md2star converts under.
-
-    LibreOffice keeps one profile per ``UserInstallation`` and locks it. A
-    second ``soffice`` told to use a profile that is already held does not
-    fail loudly — it **exits 0, writes no document and prints nothing**
-    (measured), which is the least debuggable outcome available. Since the
-    default profile is the one the user's own LibreOffice holds whenever it
-    is open, converting under it means every PDF depends on whether the user
-    happens to have the app running.
-
-    So we convert under our own, kept in the cache rather than created per
-    run: a fresh profile costs about 1.4s to bootstrap (measured, roughly
-    doubling a 1.5s conversion), and the GUI's live preview pays that on
-    every render. Two concurrent md2star runs can still meet on this one,
-    which is what the throwaway-profile retry in :func:`_convert_docx_to_pdf`
-    is for.
-    """
-    return cache_dir("soffice-profile")
-
-
-def _convert_docx_to_pdf(docx_path: Path, pdf_path: Path) -> int:
-    """Render *docx_path* to *pdf_path* via headless LibreOffice. Returns rc."""
-    soffice = _find_soffice()
-    if soffice is None:
+    if office.find_soffice() is None:
         raise MissingDependencyError(
             _("md2pdf: LibreOffice (`soffice`) not found"),
             hint=_(
@@ -876,68 +1019,10 @@ def _convert_docx_to_pdf(docx_path: Path, pdf_path: Path) -> int:
             ),
         )
 
-    # soffice writes a sibling file next to the input — we cannot control
-    # the exact output name, only its directory. We render into a tempdir
-    # and move the result to the user's requested path so the API stays
-    # "input → output" with no surprises.
+    # soffice names its output after the input stem, in a folder we choose: a
+    # temporary one, then a move, keeps the API "input -> output". 120s rather
+    # than the module's 180: the forward path always had the shorter budget.
     with osh.temporary_folder(prefix="md2pdf-") as workdir:
-        # First attempt uses md2star's own persistent profile (see
-        # _soffice_profile); the second a throwaway one, which cannot be
-        # contended by definition. Contention does not announce itself the
-        # same way twice — measured, it is either "exit 0, no document, no
-        # message" or a DeploymentException on exit 1 — so the retry is keyed
-        # on the only thing that matters, whether a PDF exists.
-        produced = Path(workdir) / (docx_path.stem + ".pdf")
-        last_rc, last_stderr = 1, ""
-        for attempt, profile in enumerate((_soffice_profile(), Path(workdir) / "profile")):
-            cmd = [
-                soffice,
-                f"-env:UserInstallation={profile.as_uri()}",
-                "--headless",
-                "--convert-to",
-                "pdf",
-                "--outdir",
-                workdir,
-                str(docx_path),
-            ]
-            try:
-                proc = subprocess.run(
-                    cmd,
-                    capture_output=True,
-                    timeout=120,
-                    check=False,
-                )
-            except subprocess.TimeoutExpired:
-                # Not retried: a second 120s wait to reach the same verdict
-                # helps nobody.
-                logger.error("md2pdf: LibreOffice timed out after 120s.")
-                return 1
-            last_rc = proc.returncode
-            last_stderr = proc.stderr.decode("utf-8", errors="replace").strip()
-            if last_rc == 0 and produced.exists():
-                break
-            if attempt == 0:
-                # Debug, not warning: the retry normally wins, and a line about
-                # LibreOffice internals on a conversion that then succeeded is
-                # noise. It is here at all because this silence is what made
-                # the symptom unreadable before.
-                logger.debug(
-                    "md2pdf: LibreOffice produced no %s (exit %d); "
-                    "retrying in a throwaway profile.",
-                    produced.name,
-                    last_rc,
-                )
-
-        if not produced.exists():
-            if last_rc != 0:
-                logger.error(f"md2pdf: LibreOffice exited {last_rc}: {last_stderr}")
-                return last_rc
-            logger.error(
-                f"md2pdf: LibreOffice did not produce {produced.name}, "
-                f"even in a private profile. stderr: {last_stderr!r}"
-            )
-            return 1
-
+        produced = office.to_pdf(docx_path, Path(workdir), timeout=120)
         osh.make_directory(str(pdf_path.parent))
         shutil.move(str(produced), str(pdf_path))
-    return 0

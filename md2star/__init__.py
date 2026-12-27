@@ -2,12 +2,17 @@
 
 Module summary
 --------------
-Public package surface for md2star. Re-exports the preprocessor entry
-points so consumers can import them either from the top-level package
-or from the ``md2star.preprocessing`` submodule.
+Public package surface for md2star: :func:`convert` (Markdown to DOCX, PPTX
+or PDF, returning a :class:`ConvertResult` and raising
+:class:`ConversionFailed` with Pandoc's or LibreOffice's own error text),
+its :class:`ConvertOptions`, plus the preprocessor entry points, importable
+from here or from ``md2star.preprocessing``.
 
 Usage
 -----
+>>> import md2star
+>>> callable(md2star.convert)  # md2star.convert("note.md", "docx").path
+True
 >>> from md2star import preprocess_markdown
 >>> out = preprocess_markdown("# Hello\\n", base_dir=".")
 >>> print(out.splitlines()[0])  # '# Hello'
@@ -27,6 +32,9 @@ from __future__ import annotations
 # else. (v2.5.1/v2.5.2 drifted precisely because two copies existed.)
 __version__: str = "3.14.1"
 
+from .errors import ConversionFailed
+from .pipeline import ConvertOptions, ConvertResult
+from .pipeline import convert_document as convert
 from .preprocessing import (
     fill_empty_alt_text,
     lint_with_llm,
@@ -36,6 +44,10 @@ from .preprocessing import (
 
 __all__ = [
     "__version__",
+    "convert",
+    "ConvertOptions",
+    "ConvertResult",
+    "ConversionFailed",
     "preprocess_markdown",
     "render_mermaid_local",
     "fill_empty_alt_text",

@@ -128,7 +128,7 @@ def test_convert_cleans_up_temp_dir_on_failure(
     """
     from md2star.errors import Md2starError
 
-    def _boom(fmt, opts):  # noqa: ANN001, ANN202, ARG001
+    def _boom(*_args, **_kwargs):  # noqa: ANN002, ANN003, ANN202
         raise Md2starError("simulated conversion failure")
 
     monkeypatch.setattr("md2star.api.run_conversion", _boom, raising=True)

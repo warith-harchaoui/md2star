@@ -89,15 +89,14 @@ except ImportError as exc:  # pragma: no cover
 from . import __version__
 from .doctor import run_checks
 from .errors import (
-    InvalidInputError,
     Md2starError,
-    MissingDependencyError,
+    http_status,
 )
 
 # Aliased: this module's own ``/convert`` endpoint is a coroutine named
 # ``convert``, so importing the engine under its own name would shadow it.
 from .pipeline import ConvertOptions
-from .pipeline import convert as run_conversion
+from .pipeline import convert_document as run_conversion
 
 app = FastAPI(
     title="md2star",
@@ -227,9 +226,10 @@ async def convert(
     Raises
     ------
     fastapi.HTTPException
-        400 for an unknown format or invalid Markdown input, 503 when a required
-        system tool (Pandoc / LibreOffice) is missing, 500 on any other
-        conversion failure.
+        400 for an unknown format or invalid Markdown input, 422 when Pandoc
+        refuses the document, 503 when a required system tool (Pandoc /
+        LibreOffice) is missing, 500 on any other conversion failure. The
+        ``detail`` of a Pandoc or LibreOffice failure quotes the tool's stderr.
     """
     # Normalise + validate the target format up front so a typo fails fast with
     # a 400 rather than deep inside the converter.
@@ -269,25 +269,20 @@ async def convert(
         # options; an absent one is simply None. This used to assemble a CLI
         # argv for the converter to re-parse, which meant this module had to
         # know md2star's exact flag spellings to call its own package.
+        # A failure raises, carrying Pandoc's or LibreOffice's own text.
         run_conversion(
+            in_path,
             fmt,
-            ConvertOptions(input=in_path, output=out_path, author=author, lang=lang, date=date),
+            options=ConvertOptions(
+                input=in_path, output=out_path, author=author, lang=lang, date=date
+            ),
         )
-
-        if not os.path.exists(out_path):  # pragma: no cover — defensive
-            raise HTTPException(status_code=500, detail="conversion produced no output file")
-    except MissingDependencyError as exc:
-        # A required system tool (Pandoc / LibreOffice) is absent — this is an
-        # environment problem, not a bad request; 503 tells the caller to retry
-        # against a properly provisioned host.
-        shutil.rmtree(work, ignore_errors=True)
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-    except InvalidInputError as exc:
-        shutil.rmtree(work, ignore_errors=True)
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Md2starError as exc:
+        # The status comes from md2star.errors.http_status, shared with the
+        # GUI: 503 for a missing tool (retry on a provisioned host), 400 for
+        # bad input, 422 for a document Pandoc refused, 500 otherwise.
         shutil.rmtree(work, ignore_errors=True)
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(status_code=http_status(exc), detail=str(exc)) from exc
     except Exception:
         shutil.rmtree(work, ignore_errors=True)
         raise
@@ -413,6 +408,11 @@ async def extract(
     except (ValueError, FileNotFoundError) as exc:
         shutil.rmtree(work, ignore_errors=True)
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Md2starError as exc:
+        # LibreOffice missing (503) or failing on a non-native format (500,
+        # with its stderr in the detail).
+        shutil.rmtree(work, ignore_errors=True)
+        raise HTTPException(status_code=http_status(exc), detail=str(exc)) from exc
     except RuntimeError as exc:
         shutil.rmtree(work, ignore_errors=True)
         raise HTTPException(status_code=500, detail=str(exc)) from exc
