@@ -125,7 +125,7 @@ def _version_option() -> click.Option:
         An eager, non-exposed flag that prints the version and exits 0.
     """
 
-    def _show(ctx: click.Context, param: click.Parameter, value: bool) -> None:
+    def _show(ctx: click.Context, _param: click.Parameter, value: bool) -> None:
         # `resilient_parsing` is set while click builds shell completions; a
         # version banner printed there would end up inside the completion.
         if not value or ctx.resilient_parsing:
