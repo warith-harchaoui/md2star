@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed (breaking)
+
+- **`audit --json` and `doctor --json` print one envelope, `{"ok", "data", "error"}`.** The findings and the report move under `data`. A deck that is missing or unreadable, or a missing `[pptx]` extra, sets `ok` to false and names the exception in `error`, with the exit code unchanged (2). stdout stayed empty there before, which a program could read as "no findings". Read `.data[0].kind` where a script read `.[0].kind`.
+
 ### Added
 
 - **`md2star.convert(source, fmt, *, output, options)`.** The package exports the conversion itself. It returns a `ConvertResult` (the path written, the warnings of this call) and raises `ConversionFailed` with the tool, its exit code and its stderr when Pandoc or LibreOffice fails. `md2star.pipeline.convert`, which returns an exit code, still works for the command line.

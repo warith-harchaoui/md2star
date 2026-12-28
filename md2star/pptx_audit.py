@@ -80,6 +80,7 @@ from pptx.dml.color import MSO_COLOR_TYPE
 from pptx.enum.dml import MSO_FILL
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 
+from . import envelope
 from .i18n import gettext as _
 from .i18n import ngettext as _n
 from .logging import get_logger
@@ -790,13 +791,14 @@ def run(
         was (see :data:`DEFECT_KINDS`, and *strict*), ``2`` on a usage or
         read error.
     """
-    import json
 
     deck = Path(deck_path).expanduser()
     # Checked before opening: python-pptx reports a missing file as
     # "Package not found", which reads like a corrupt deck rather than a typo.
     if not deck.is_file():
         print(f"md2star audit: no such file: {deck}", file=sys.stderr)
+        if as_json:
+            envelope.fail("FileNotFoundError", f"no such file: {deck}")
         return 2
     try:
         findings = audit(deck, min_pt=min_pt)
@@ -805,6 +807,8 @@ def run(
         # (PackageNotFoundError, KeyError, BadZipFile); the user needs one
         # sentence, not the taxonomy.
         print(f"md2star audit: cannot read {deck}: {exc}", file=sys.stderr)
+        if as_json:
+            envelope.fail(type(exc).__name__, f"cannot read {deck}: {exc}")
         return 2
 
     slides = len(Presentation(str(deck)).slides)
@@ -813,7 +817,7 @@ def run(
         # consumer should see a key when it means something rather than a
         # column of nulls on every other kind.
         payload = [{k: v for k, v in vars(f).items() if v is not None} for f in findings]
-        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        envelope.emit(payload)
     else:
         for finding in findings:
             print(finding)

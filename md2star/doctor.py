@@ -605,8 +605,7 @@ def run(*, as_json: bool = False) -> int:
     result = run_checks()
 
     if as_json:
-        # json is imported lazily: the common text path never pays for it.
-        import json
+        from . import envelope
 
         payload = {
             "checks": [
@@ -618,7 +617,7 @@ def run(*, as_json: bool = False) -> int:
             },
             "core_failing": result.core_failing(),
         }
-        print(json.dumps(payload, indent=2))
+        envelope.emit(payload)
     else:
         print(render(result))
 

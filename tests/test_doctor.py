@@ -204,7 +204,9 @@ class TestCli:
         with patch.object(doctor, "run_checks", return_value=report):
             rc = doctor.run(as_json=True)
         assert rc == 0
-        payload = json.loads(capsys.readouterr().out)
+        envelope = json.loads(capsys.readouterr().out)
+        assert envelope["ok"] is True and envelope["error"] is None
+        payload = envelope["data"]
         assert payload["core_failing"] is False
         assert "features" in payload and "pdf" in payload["features"]
         assert any(c["name"] == "Pandoc" for c in payload["checks"])

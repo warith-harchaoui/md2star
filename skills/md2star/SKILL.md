@@ -46,6 +46,8 @@ bash scripts/brew.sh --with-pdf      # if working inside the md2star repo
 
 `md2star doctor --json` gives a machine-readable status you can parse before
 deciding whether a format is available (e.g. skip PDF if `soffice` is absent).
+The report sits under `data` in a JSON envelope with three keys, `ok`, `data`
+and `error`.
 
 ## The four conversions
 
@@ -82,8 +84,9 @@ overlapping text, shapes off the canvas, placeholders nobody filled, type
 under 12 pt, and text that needs more room than its box gives it. It needs no
 model, no renderer and no network, it never writes to the file, and it exits
 `1` when it finds a defect (`0` when only observations remain, `--strict` to
-count overruns too), so it can gate a CI job. `--json` gives the findings as
-data. Reach for it when a user asks why a slide looks wrong, or before handing
+count overruns too), so it can gate a CI job. `--json` gives the findings
+under `data` in the same envelope. A deck it cannot read sets `ok` to
+false. Reach for it when a user asks why a slide looks wrong, or before handing
 a deck back.
 
 ## Rules of thumb

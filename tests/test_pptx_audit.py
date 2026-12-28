@@ -258,7 +258,7 @@ class TestCommandLine:
         import json
 
         assert au.run(str(broken), as_json=True) == 1
-        payload = json.loads(capsys.readouterr().out)
+        payload = json.loads(capsys.readouterr().out)["data"]
         assert payload[0]["kind"] == "overlap"
         assert set(payload[0]) == {"slide", "kind", "detail", "shape"}
 
@@ -267,7 +267,7 @@ class TestCommandLine:
         import json
 
         au.run(str(dense), as_json=True)
-        payload = json.loads(capsys.readouterr().out)
+        payload = json.loads(capsys.readouterr().out)["data"]
         overrun = next(row for row in payload if row["kind"] == "overrun")
         assert overrun["fits_pt"] < overrun["measured_pt"]
         # And the numbers say the same thing the sentence does.
@@ -276,6 +276,15 @@ class TestCommandLine:
     def test_a_missing_file_is_a_usage_error(self, tmp_path: Path, capsys) -> None:
         assert au.run(str(tmp_path / "nope.pptx")) == 2
         assert "no such file" in capsys.readouterr().err
+
+    def test_a_missing_file_in_json_mode_is_a_failed_envelope(self, tmp_path: Path, capsys) -> None:
+        """A program reading the JSON sees the refusal, not an empty stdout."""
+        import json
+
+        assert au.run(str(tmp_path / "nope.pptx"), as_json=True) == 2
+        envelope = json.loads(capsys.readouterr().out)
+        assert envelope["ok"] is False and envelope["data"] is None
+        assert envelope["error"]["type"] == "FileNotFoundError"
 
     def test_a_file_that_is_not_a_deck_is_a_usage_error(self, tmp_path: Path, capsys) -> None:
         notes = tmp_path / "notes.md"

@@ -656,6 +656,10 @@ def audit(ctx: click.Context, deck: str, as_json: bool, strict: bool, min_pt: fl
         from .pptx_audit import run as audit_run
     except ImportError as exc:
         logger.error("md2star audit needs python-pptx: pip install 'md2star[pptx]' (%s)", exc)
+        if as_json:
+            from .envelope import fail
+
+            fail("ImportError", "md2star audit needs python-pptx: pip install 'md2star[pptx]'")
         ctx.exit(2)
     else:
         # min_pt only when given, so `run`'s historical call shape is unchanged.
