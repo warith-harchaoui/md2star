@@ -605,7 +605,7 @@ def run(*, as_json: bool = False) -> int:
     result = run_checks()
 
     if as_json:
-        from . import envelope
+        from os_helper import envelope
 
         payload = {
             "checks": [

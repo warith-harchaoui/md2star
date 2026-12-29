@@ -75,12 +75,12 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from os_helper import envelope
 from pptx import Presentation
 from pptx.dml.color import MSO_COLOR_TYPE
 from pptx.enum.dml import MSO_FILL
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 
-from . import envelope
 from .i18n import gettext as _
 from .i18n import ngettext as _n
 from .logging import get_logger

@@ -78,7 +78,7 @@ jobs:
           md2star --version
           md2star doctor
           md2star doctor --json > /tmp/doctor.json
-          python -c "import json; j=json.load(open('/tmp/doctor.json')); assert 'features' in j and 'core_failing' in j, j; print('doctor JSON shape OK')"
+          python -c "import json; j=json.load(open('/tmp/doctor.json'))['data']; assert 'features' in j and 'core_failing' in j, j; print('doctor JSON shape OK')"
           md2docx --help > /dev/null
           md2pptx --help > /dev/null
           md2pdf --help > /dev/null
@@ -279,7 +279,7 @@ jobs:
       - name: doctor JSON is well-shaped
         run: |
           /tmp/smoke-venv/bin/md2star doctor --json > /tmp/doctor.json
-          python -c "import json; j=json.load(open('/tmp/doctor.json')); assert 'features' in j and 'core_failing' in j"
+          python -c "import json; j=json.load(open('/tmp/doctor.json'))['data']; assert 'features' in j and 'core_failing' in j"
 
   # ──────────────────────────────────────────────────────────────────
   # `pip-audit` — surface known CVEs in runtime + dev deps. Fails
