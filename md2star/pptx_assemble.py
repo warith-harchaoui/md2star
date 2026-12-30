@@ -98,8 +98,6 @@ _NEAR_BLACK = RGBColor(0x14, 0x14, 0x16)
 _CODE_BG = RGBColor(0x14, 0x14, 0x16)
 _CODE_FG = RGBColor(0xEA, 0xEA, 0xEA)
 
-_EMOJI = re.compile("[\U0001f000-\U0001faff\U00002600-\U000027bf\U0001f1e6-\U0001f1ff️]")
-
 # Families that ship with the OS — never treated as "the template's design
 # font" when picking the most common typeface (see :func:`template_fonts`).
 _SYSTEM_FONTS = {
@@ -151,7 +149,8 @@ def is_ornament(text: str) -> bool:
 
 
 def _clean(text: str) -> str:
-    return _EMOJI.sub("", text).replace("  ", " ").strip()
+    # Emoji stay: each slide program draws them with the system's colour font.
+    return text.replace("  ", " ").strip()
 
 
 # ── template introspection ───────────────────────────────────────────────────

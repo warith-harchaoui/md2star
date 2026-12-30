@@ -105,6 +105,14 @@ class TestContentParsing:
         assert len(bullets) == 2
         assert bullets[0] == "one two"
 
+    def test_emoji_reach_the_slide(self) -> None:
+        # PowerPoint, Keynote and LibreOffice each draw an emoji with the
+        # system's colour font, so an emoji the author wrote is content.
+        body = "- 🔪 : celui qui coupe\n- ✓ fait, ★ clé, ⚠ attention\n"
+        items = pa.body_items(body)
+        assert items[0].text == "🔪 : celui qui coupe"
+        assert items[1].text == "✓ fait, ★ clé, ⚠ attention"
+
 
 # ── assembly ──────────────────────────────────────────────────────────────────
 class TestAssemble:
