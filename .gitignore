@@ -151,3 +151,6 @@ coverage.xml
 /md2star/llm.engine.yaml
 
 
+
+# unllm review sessions (local working state)
+.unllm/
