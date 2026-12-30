@@ -28,8 +28,8 @@ Dependencies
 ------------
 
 The HTTP layer is pure standard library (:mod:`http.server`,
-:mod:`subprocess`, :mod:`tempfile`, :mod:`json`, :mod:`pathlib`). Logging,
-warnings and OS detection go through :mod:`os_helper` — md2star's sibling in
+:mod:`subprocess`, :mod:`json`, :mod:`pathlib`). Logging, warnings, OS
+detection and the work folders go through :mod:`os_helper` — md2star's sibling in
 the same suite — and the command line is :mod:`click`, the one md2star itself
 is built on (``md2star/cli.py``), so this demo stays consistent with the
 packaged tool rather than offering a second dialect of the same flags. Since
@@ -74,7 +74,6 @@ import logging
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 from http import HTTPStatus
 from pathlib import Path
@@ -92,7 +91,7 @@ logger = logging.getLogger(__name__)
 #: and removed on clean shutdown. Each request lands in a fresh
 #: subdirectory so concurrent users (rare in this dev loop) cannot
 #: clobber each other.
-WORK_DIR: Path = Path(tempfile.mkdtemp(prefix="md2star-minimal-gui-"))
+WORK_DIR: Path = Path(osh.make_temporary_directory(prefix="md2star-minimal-gui-"))
 
 
 #: Process-level lock — soffice + the LibreOffice user profile do not
@@ -168,7 +167,7 @@ def render_markdown_to_pdf(markdown: str, fmt: str = "docx") -> bytes:
 
     # Each render gets its own subdir so the temp files do not pile up
     # between requests. ``WORK_DIR`` itself is shared.
-    job_dir: Path = Path(tempfile.mkdtemp(prefix="job-", dir=WORK_DIR))
+    job_dir: Path = Path(osh.make_temporary_directory(prefix="job-", directory=str(WORK_DIR)))
     md_path: Path = job_dir / "input.md"
     md_path.write_text(markdown, encoding="utf-8")
 

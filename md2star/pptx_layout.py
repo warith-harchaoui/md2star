@@ -47,7 +47,6 @@ import os
 import re
 import shutil
 import subprocess
-import tempfile
 import zipfile
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
@@ -510,7 +509,7 @@ def _render_all_pages(template: Path, *, dpi: int = 110) -> dict[int, bytes]:
         # A fresh temp dir per call: soffice writes its PDF next to nothing we
         # control (it derives the output name from the input stem), so an
         # isolated dir is the simplest way to avoid collisions across calls.
-        with tempfile.TemporaryDirectory() as d:
+        with osh.temporary_folder(prefix="md2star-thumbs-") as d:
             pdf = office.to_pdf(Path(template), Path(d), timeout=180)
             # 110dpi is the PoC's own validated choice: enough detail for a
             # VLM caption/compare pass, small enough that a 20-40 layout
@@ -1890,7 +1889,7 @@ def default_render_layout() -> RenderLayoutFn:
     def _render(template: Path, layout_name: str) -> bytes | None:
         key = (osh.hashfile(str(template)), layout_name)
         if key not in cache:
-            with tempfile.TemporaryDirectory() as d:
+            with osh.temporary_folder(prefix="md2star-layout-") as d:
                 sample = Path(d) / "layout-sample.pptx"
                 pages = (
                     _render_all_pages(sample) if _sample_deck(template, layout_name, sample) else {}

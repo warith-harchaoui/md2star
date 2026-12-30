@@ -48,8 +48,9 @@ dependencies = [
     # (Model-tag choice moved to best-engine-ai-helper below, so os-helper's
     # llm_model() is no longer used.)
     #
-    # The floor is 2.10.0 because `extract_call_sites` landed there — see the
-    # comment in tests/test_i18n.py, which records what a wrong floor cost.
+    # The floor is 4.4.0 because `os_helper.envelope` landed there (the JSON
+    # envelope of `audit` and `doctor`). `extract_call_sites` (2.10.0) is
+    # older; tests/test_i18n.py records what a wrong floor cost.
     "os-helper>=4.4.0",
     # best-engine-ai-helper is the suite's brief -> engine contract AND the LLM
     # transport. md2star commits `md2star/llm.brief.yaml`; on first use

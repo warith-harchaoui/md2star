@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Smart-layout thumbnails render in os-helper's temporary folders.** The template and layout previews use `osh.temporary_folder`, as the rest of the package already did. The minimal GUI demo creates its work folders with `osh.make_temporary_directory`.
+
 ## [3.15.0] - 2026-12-29
 
 ### Changed (breaking)
