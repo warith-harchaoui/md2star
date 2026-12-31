@@ -6,11 +6,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Changed
-
-- **Smart-layout thumbnails render in os-helper's temporary folders.** The template and layout previews use `osh.temporary_folder`, as the rest of the package already did. The minimal GUI demo creates its work folders with `osh.make_temporary_directory`.
-
-## [3.15.0] - 2026-12-29
+## [3.15.0] - 2026-12-31
 
 ### Changed (breaking)
 
@@ -23,6 +19,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Smart-layout thumbnails render in os-helper's temporary folders.** The template and layout previews use `osh.temporary_folder`, as the rest of the package already did. The minimal GUI demo creates its work folders with `osh.make_temporary_directory`.
 - **Dependencies keep a floor only.** No requirement has an upper bound any more (`os-helper>=4.3.0` instead of `os-helper>=4.3.0,<5`). A cap published on PyPI stays frozen there, so each major of a sibling forced a release of this package before the two would install together.
 - **The JSON envelope comes from os-helper.** The command line builds on `os_helper.envelope` from os-helper 4.4.0, which replaces this package's own copy. What it prints stays the same.
 - **`md2star-api` and `md2star-mcp` listen on port 8008 by default, instead of 8000.** Nine bricks of the suite shared port 8000, so no two of them ran side by side. The suite's Code Mode gateway, one MCP endpoint in front of every running brick, found none of them to reach. `--port` and `MD2STAR_PORT` choose another port as before.
