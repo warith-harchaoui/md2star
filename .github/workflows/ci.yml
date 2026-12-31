@@ -314,8 +314,14 @@ jobs:
       # still audited normally; a real CVE in any of them surfaces
       # in the job output and bumps the exit code via pip-audit's
       # own non-strict behavior.
+      #
+      # CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9, published 2026-12-22)
+      # crashes ImageMath's integer divide on INT32_MIN / -1. Every
+      # Pillow up to 13.0.0 is affected with no fixed release yet, and
+      # md2star never calls ImageMath. Drop the ignore once Pillow
+      # ships a fix and raise the floor to it.
       - name: pip-audit
-        run: pip-audit --skip-editable
+        run: pip-audit --skip-editable --ignore-vuln CVE-2026-137940
 
   # ──────────────────────────────────────────────────────────────────
   # End-to-end conversion suite on the three target OSes. Installs
